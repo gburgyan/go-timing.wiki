@@ -64,4 +64,14 @@ ProcessRequest > someFunction - 120ms
 ProcessRequest > otherFunction - 185ms
 ```
 
-This shows that outside of the calls to the children, `ProcessRequest` consumed 15ms on its own. 
+This shows that outside of the calls to the children, `ProcessRequest` consumed 15ms on its own.
+
+# Thread Safety
+
+The `go-timing` module is defined to be completely thread safe while the timings are being logged. There should be no case where a timing is lost or anything behaves incorrectly.
+
+While the normal runtime is designed to be thread safe, the final reporting processes, including the `String()` and the `Report*()` functions, as well as any other interactions like serializing to JSON, are _not_ designed to be thread safe. The intent is that by the time those functions are called, all the processing that was supposed to be timed has already been completed. While not thread safe, the worst case is that incorrect data is printed out.
+
+Logging times for processes that start on the main Goroutine, but end afterward is not supported. If you start a long-running process but log the timing report prior to its completion, you can have no idea how long that took because it's not completed yet. Since this is a logically inconsistent way of running, this is not supported.
+
+If you need timing logs for a long-running process, the correct approach is to start a new `Root` timing context. Since that timing context is unrelated to the original one, everything is fine. When the long-running process has concluded (after the original Goroutine has long since finished), the long-running Goroutine can log its timing.
